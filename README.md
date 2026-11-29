@@ -19,6 +19,7 @@ The static tools ship as one nginx image, built to run on Dokploy as `lab.ivankr
 | Path | What |
 | --- | --- |
 | `experiments/<slug>/` | One tool, with its own `README.md`, setup and dependencies. Served at `lab.ivankristianto.com/experiments/<slug>/`. |
+| `design-system/` | The public ik2 design system guide ("Ink, Paper, and Signal") and token stylesheets (`tokens.css`, `tokens-dark.css`). Served at `lab.ivankristianto.com/design-system/`. |
 | `shared/lab.css` | Fields, buttons, output, tables, status marks, and the framed and standalone modes. |
 | `shared/tokens.css` | Copy of the site's design tokens. |
 | `DESIGN.md` | Copy of the site's design system. |
