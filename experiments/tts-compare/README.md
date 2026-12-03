@@ -32,7 +32,7 @@ The MP3s live in a separate folder, so the repo stays small and the audio can ch
 
 ## Known limits
 
-- F5 Indo failed with an English reference and Indonesian text: the reference sentence leaks into the audio and numbers are dropped. The takes stay on the page, marked as a problem.
+- F5 Indo failed with an English reference and Indonesian text: the reference sentence leaks into the audio, numbers are dropped and terms are garbled. The takes stay on the page, marked as a problem.
 - F5 Indo weights are CC-BY-NC, so those takes are experimental and noncommercial.
 - Single takes with no fixed seed. This is a listening aid, not a benchmark.
 

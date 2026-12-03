@@ -28,22 +28,23 @@
     <div class="lab-field">
       <label class="lab-label" for="script">script</label>
       <select class="lab-select" id="script" aria-describedby="script-hint"></select>
-      <span class="lab-hint" id="script-hint">Every model reads the same sentences. Pick one to hear each take of it.</span>
+      <span class="lab-hint" id="script-hint">Every model reads the same sentences, cloned from one clip of Ivan's voice. That clip is English, so the Indonesian takes ask a model to speak a language the reference never did. Pick a script to hear each take.</span>
     </div>
   </form>
 
   <section class="lab-output" aria-live="polite">
     <div class="lab-output__head"><span>takes</span><span class="lab-output__note" id="note"></span></div>
-    <p class="lab-hint">Press play on each take and compare likeness, pronunciation and pace. The line under a player says how long the model took on an Apple M4 Pro with 24 GB, and what a speech check heard. That check misses wrong stress, so trust your ears. These are single takes from one reference voice, not a benchmark.</p>
+    <p class="lab-hint">Press play on each take and compare likeness, pronunciation and pace. The line under a player says how long the model took on an Apple M4 Pro with 24 GB, and what a speech check heard. That check misses wrong stress, so trust your ears. Render times come from each tool and may count different steps, so they are not a speed comparison. These are single takes, not a benchmark. Nothing you do here is sent anywhere: the page only plays files.</p>
     <p class="tts-text" id="text"></p>
     <div id="takes" class="tts-takes"></div>
-    <p class="lab-empty" id="empty" hidden>No samples are published yet. They are served from a separate folder, so this page shows nothing until it is mounted.</p>
+    <p class="lab-empty" id="empty" hidden></p>
   </section>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
 let data = { models: {}, samples: [] };
+let failed = false;
 
 function fill() {
   const lang = $('lang').value;
@@ -64,7 +65,10 @@ function line(text, cls) {
 
 function show() {
   const rows = data.samples.filter((x) => x.script === $('script').value);
-  $('empty').hidden = data.samples.length > 0;
+  const empty = $('empty');
+  empty.hidden = rows.length > 0;
+  if (failed) empty.textContent = 'The samples could not be loaded. They are served from a separate folder, so check that it is mounted and try again.';
+  else empty.textContent = 'No takes for this language yet.';
   $('takes').replaceChildren();
   $('text').textContent = rows.length ? rows[0].text : '';
   $('note').textContent = rows.length + (rows.length === 1 ? ' take' : ' takes');
@@ -77,19 +81,28 @@ function show() {
     const name = document.createElement('strong');
     name.textContent = model.name;
     const status = document.createElement('span');
-    status.className = 'lab-status lab-status--' + (r.status === 'ok' ? 'ok' : 'warn');
-    status.textContent = r.status === 'ok' ? 'usable' : 'problem';
+    const level = { ok: ['ok', 'usable'], check: ['warn', 'check by ear'] }[r.status] || ['error', 'problem'];
+    status.className = 'lab-status lab-status--' + level[0];
+    status.textContent = level[1];
     head.append(name, status);
+    if (/noncommercial/i.test(model.licence)) {
+      const nc = document.createElement('span');
+      nc.className = 'lab-status lab-status--warn';
+      nc.textContent = 'noncommercial';
+      head.append(nc);
+    }
     const audio = document.createElement('audio');
     audio.controls = true;
     audio.preload = 'none';
     audio.src = 'samples/' + r.file;
     audio.setAttribute('aria-label', model.name + ', ' + r.title);
+    // One take at a time, so two voices never overlap while you compare.
+    audio.addEventListener('play', () => { for (const a of document.querySelectorAll('audio')) if (a !== audio) a.pause(); });
     box.append(head, audio);
     const facts = [r.seconds + ' s of audio', r.render_s + ' s to render'];
     if (r.peak_gb) facts.push(r.peak_gb + ' GB peak memory');
     box.append(line(facts.join(', '), 'lab-hint'));
-    box.append(line('speech check heard: ' + r.heard, 'lab-hint'));
+    if (r.heard) box.append(line('speech check heard: ' + r.heard, 'lab-hint'));
     if (r.note) box.append(line(r.note, 'lab-hint'));
     box.append(line('licence: ' + model.licence + '. model: ' + model.revision, 'lab-hint'));
     $('takes').append(box);
@@ -102,8 +115,8 @@ $('form').addEventListener('submit', (e) => e.preventDefault());
 
 fetch('samples/samples.json')
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
-  .then((d) => { data = d; })
-  .catch(() => {})
+  .then((d) => { data = { models: d.models || {}, samples: d.samples || [] }; })
+  .catch(() => { failed = true; })
   .finally(fill);
 
 // The entry's iframe sends its origin as the referrer. A checkout served from localhost talks to the ik2 dev stack.
