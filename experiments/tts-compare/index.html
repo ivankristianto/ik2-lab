@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local TTS voice cloning</title>
+<script>if (window.top !== window) document.documentElement.setAttribute('data-embedded', '');</script>
+<link rel="stylesheet" href="/shared/tokens.css">
+<link rel="stylesheet" href="/shared/lab.css">
+<link rel="stylesheet" href="tts-compare.css">
+</head>
+<body>
+<header class="lab-standalone">
+  <h1>Local TTS voice cloning</h1>
+  <a class="lab-standalone__back" href="https://www.ivankristianto.com/lab/tts-compare/" data-site-link>ivankristianto.com/lab/tts-compare</a>
+</header>
+
+<main class="lab-stack">
+  <form class="lab-stack" id="form">
+    <div class="lab-field">
+      <label class="lab-label" for="lang">language</label>
+      <select class="lab-select" id="lang" aria-describedby="lang-hint">
+        <option value="en">English</option>
+        <option value="id">Indonesian</option>
+      </select>
+      <span class="lab-hint" id="lang-hint">English has one model. Indonesian has two, so you can hear them side by side.</span>
+    </div>
+    <div class="lab-field">
+      <label class="lab-label" for="script">script</label>
+      <select class="lab-select" id="script" aria-describedby="script-hint"></select>
+      <span class="lab-hint" id="script-hint">Every model reads the same sentences. Pick one to hear each take of it.</span>
+    </div>
+  </form>
+
+  <section class="lab-output" aria-live="polite">
+    <div class="lab-output__head"><span>takes</span><span class="lab-output__note" id="note"></span></div>
+    <p class="lab-hint">Press play on each take and compare likeness, pronunciation and pace. The line under a player says how long the model took on an Apple M4 Pro with 24 GB, and what a speech check heard. That check misses wrong stress, so trust your ears. These are single takes from one reference voice, not a benchmark.</p>
+    <p class="tts-text" id="text"></p>
+    <div id="takes" class="tts-takes"></div>
+    <p class="lab-empty" id="empty" hidden>No samples are published yet. They are served from a separate folder, so this page shows nothing until it is mounted.</p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let data = { models: {}, samples: [] };
+
+function fill() {
+  const lang = $('lang').value;
+  const seen = new Map();
+  for (const s of data.samples.filter((x) => x.lang === lang)) seen.set(s.script, s.title);
+  const kept = $('script').value;
+  $('script').replaceChildren(...[...seen].map(([id, title]) => new Option(title, id)));
+  if (seen.has(kept)) $('script').value = kept;
+  show();
+}
+
+function line(text, cls) {
+  const p = document.createElement('p');
+  p.className = cls;
+  p.textContent = text;
+  return p;
+}
+
+function show() {
+  const rows = data.samples.filter((x) => x.script === $('script').value);
+  $('empty').hidden = data.samples.length > 0;
+  $('takes').replaceChildren();
+  $('text').textContent = rows.length ? rows[0].text : '';
+  $('note').textContent = rows.length + (rows.length === 1 ? ' take' : ' takes');
+  for (const r of rows) {
+    const model = data.models[r.model] || { name: r.model, licence: '', revision: '' };
+    const box = document.createElement('div');
+    box.className = 'tts-take';
+    const head = document.createElement('div');
+    head.className = 'tts-take__head';
+    const name = document.createElement('strong');
+    name.textContent = model.name;
+    const status = document.createElement('span');
+    status.className = 'lab-status lab-status--' + (r.status === 'ok' ? 'ok' : 'warn');
+    status.textContent = r.status === 'ok' ? 'usable' : 'problem';
+    head.append(name, status);
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.preload = 'none';
+    audio.src = 'samples/' + r.file;
+    audio.setAttribute('aria-label', model.name + ', ' + r.title);
+    box.append(head, audio);
+    const facts = [r.seconds + ' s of audio', r.render_s + ' s to render'];
+    if (r.peak_gb) facts.push(r.peak_gb + ' GB peak memory');
+    box.append(line(facts.join(', '), 'lab-hint'));
+    box.append(line('speech check heard: ' + r.heard, 'lab-hint'));
+    if (r.note) box.append(line(r.note, 'lab-hint'));
+    box.append(line('licence: ' + model.licence + '. model: ' + model.revision, 'lab-hint'));
+    $('takes').append(box);
+  }
+}
+
+$('lang').addEventListener('change', fill);
+$('script').addEventListener('change', show);
+$('form').addEventListener('submit', (e) => e.preventDefault());
+
+fetch('samples/samples.json')
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+  .then((d) => { data = d; })
+  .catch(() => {})
+  .finally(fill);
+
+// The entry's iframe sends its origin as the referrer. A checkout served from localhost talks to the ik2 dev stack.
+const SITE_ORIGINS = ['https://www.ivankristianto.com', 'http://localhost:8080'];
+const siteOrigin = (() => {
+  try {
+    const from = new URL(document.referrer).origin;
+    if (SITE_ORIGINS.includes(from)) return from;
+  } catch {}
+  return ['localhost', '127.0.0.1'].includes(location.hostname) ? SITE_ORIGINS[1] : SITE_ORIGINS[0];
+})();
+for (const a of document.querySelectorAll('a[data-site-link]')) a.href = siteOrigin + new URL(a.href).pathname;
+
+if (window.top !== window) {
+  const report = () => parent.postMessage({ type: 'ik2-lab:resize', height: Math.ceil(document.body.getBoundingClientRect().height) }, siteOrigin);
+  new ResizeObserver(report).observe(document.body);
+}
+</script>
+</body>
+</html>

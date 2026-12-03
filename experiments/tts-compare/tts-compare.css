@@ -1,0 +1,34 @@
+.tts-text {
+  margin: 0;
+  padding: var(--wp--preset--spacing--3) var(--wp--preset--spacing--4);
+  background: var(--wp--preset--color--soft-paper);
+  border-left: 2px solid var(--wp--preset--color--rule);
+}
+
+.tts-takes {
+  display: grid;
+  gap: var(--wp--preset--spacing--5);
+}
+
+.tts-take {
+  display: grid;
+  gap: var(--wp--preset--spacing--2);
+  min-width: 0;
+}
+
+.tts-take__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wp--preset--spacing--3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.tts-take audio {
+  width: 100%;
+  min-height: 2.75rem;
+}
+
+.tts-take .lab-hint {
+  margin: 0;
+}
